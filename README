@@ -1,0 +1,60 @@
+# Tienda Virtual - Implementación de Patrones de Diseño
+
+Este proyecto consiste en el desarrollo de una solución para una tienda virtual funcional desde consola utilizando el lenguaje Java. El sistema permite gestionar un carrito de compras, aplicar múltiples estrategias de descuento dinámicas, procesar pagos mediante adaptadores de servicios externos y gatillar alertas automáticas a múltiples interesados tras la confirmación de la venta.
+
+---
+
+## Descripción del Problema Abordado
+
+En el diseño de plataformas de comercio electrónico, existen desafíos arquitectónicos críticos relacionados con la escalabilidad y el acoplamiento de componentes:
+
+1. Volatilidad en las Reglas de Negocio (Descuentos): Las políticas de ofertas y promociones comerciales tienden a cambiar constantemente. Introducir estas lógicas directamente en las clases principales del flujo de venta genera rigidez en el código y eleva el riesgo de introducir errores con cada modificación.
+
+2. Incompatibilidad de Componentes Externos (Pagos): Las librerías o APIs de proveedores externos (como pasarelas de pago de terceros) imponen interfaces, firmas y parámetros rígidos. Estos componentes no se acoplan de manera nativa a las abstracciones locales definidas originalmente para nuestra aplicación.
+
+3. Alto Acoplamiento en Notificaciones: Al finalizar una transacción, diversos módulos del negocio (como control de inventario, envío de correos y auditoría de administración) deben activarse en paralelo. Integrar llamadas directas a cada uno de estos módulos dentro del servicio de órdenes genera un diseño sobrecargado que vulnera el principio de responsabilidad única.
+
+---
+
+## Explicación de los Patrones Aplicados
+
+### 1. Patrón Strategy (Módulo de Descuentos)
+* Contexto en la tienda: Se implementó para encapsular los diferentes algoritmos de cálculo de descuentos comerciales, definiendo las clases EstrategiaSinDescuento, EstrategiaDescuentoPorcentaje y EstrategiaDescuentoMontoFijo.
+* Solución: A través del uso de la composición, la clase ServicioOrden delega el cálculo del monto final a la interfaz abstracta EstrategiaDescuento. Esto permite intercambiar la estrategia activa en tiempo de ejecución según los requerimientos del carrito, sin necesidad de alterar la estructura interna del servicio.
+
+### 2. Patrón Adapter (Módulo de Pagos)
+* Contexto en la tienda: Permite integrar el servicio externo ServicioPayPalExterno, el cual maneja una firma incompatible con nuestra arquitectura, ya que su método hacerPago requiere definir explícitamente una divisa además del monto, mientras que nuestra interfaz local ProcesadorPago solo solicita el parámetro del monto en el método pagar.
+* Solución: La clase PayPalAdapter actúa como intermediaria implementando ProcesadorPago. Esta clase recibe la instancia externa por constructor y realiza la traducción de la llamada, inyectando internamente la divisa fija en soles ("PEN") de acuerdo a las especificaciones técnicas solicitadas.
+
+### 3. Patrón Observer (Módulo de Notificaciones)
+* Contexto en la tienda: Establece una relación de dependencia de uno-a-muchos entre el núcleo transaccional ServicioOrden y los distintos sistemas periféricos que necesitan reaccionar ante una venta exitosa.
+* Solución: Al confirmarse el pago, ServicioOrden invoca al método notificarObservadores sin conocer la identidad real de los receptores. Las clases de notificación (ObservadorNotificacionEmail, ObservadorInventario y ObservadorNotificacionAdmin) implementan la interfaz común ObservadorOrden y ejecutan sus procesos automáticos de reducción de stock y alertas en consola de forma desacoplada.
+
+---
+
+## Ejemplo de Salida en Consola
+
+Al ejecutar la clase principal Main.java, la integración de los patrones despliega el siguiente comportamiento ordenado en la terminal:
+
+```text
+=== SIMULACIÓN DE COMPRA 1 (PayPal + 10% Descuento) ===
+--- PROCESANDO ORDEN ---
+Total bruto en carrito: PEN 3650.0
+Total con descuento aplicado: PEN 3285.0
+Pago realizado con PayPal: PEN 3285.0
+Compra confirmada por S/ 3285.0
+Enviando correo al cliente... [Detalle: Orden procesada exitosamente por un monto de PEN 3285.0]
+Actualizando inventario... [Módulo Almacén]
+Notificando al administrador... [Alerta de Venta]
+-------------------------
+
+=== SIMULACIÓN DE COMPRA 2 (Tarjeta Crédito + Sin Descuento) ===
+--- PROCESANDO ORDEN ---
+Total bruto en carrito: PEN 350.0
+Total con descuento aplicado: PEN 350.0
+Pago realizado con Tarjeta de Crédito: PEN 350.0
+Compra confirmada por S/ 350.0
+Enviando correo al cliente... [Detalle: Orden procesada exitosamente por un monto de PEN 350.0]
+Actualizando inventario... [Módulo Almacén]
+Notificando al administrador... [Alerta de Venta]
+-------------------------
